@@ -37,7 +37,9 @@
     return {
       correct: Array.isArray(p.correct) ? p.correct : [],
       tried: Array.isArray(p.tried) ? p.tried : [],
-      acts: Array.isArray(p.acts) ? p.acts : []
+      acts: Array.isArray(p.acts) ? p.acts : [],
+      pages: Array.isArray(p.pages) ? p.pages : [],
+      heard: !!p.heard
     };
   }
   function saveProgress(bookId, storyId, p) {
@@ -57,6 +59,15 @@
     var p = progressOf(bookId, storyId);
     if (p.acts.indexOf(key) < 0) p.acts.push(key);
     saveProgress(bookId, storyId, p);
+  }
+  function markPage(bookId, storyId, index) {
+    var p = progressOf(bookId, storyId);
+    if (p.pages.indexOf(index) < 0) p.pages.push(index);
+    saveProgress(bookId, storyId, p);
+  }
+  function markHeard(bookId, storyId) {
+    var p = progressOf(bookId, storyId);
+    if (!p.heard) { p.heard = true; saveProgress(bookId, storyId, p); }
   }
 
   /* ------------------------------------------------------------------
@@ -100,6 +111,82 @@
     if (n === 1) return T(one);
     if (n === 2) return T(two);
     return T(many, { n: num(n) });
+  }
+
+  /* أقسام الحكاية وحالة كل قسم / the story's sections and how far each one is */
+  function sectionState(book, story) {
+    var p = progressOf(book.id, story.id);
+    var pages = (story.pages || []).length;
+    var qs = (story.quiz || []).length;
+    var games = activityKeys(story).length;
+    var seen = p.pages.filter(function (i) { return i < pages; }).length;
+    return {
+      pages: { done: Math.min(seen, pages), total: pages },
+      watch: { done: p.heard ? 1 : 0, total: 1 },
+      games: { done: Math.min(p.acts.length, games), total: games },
+      quiz: { done: Math.min(p.correct.length, qs), total: qs }
+    };
+  }
+
+  function fraction(st) {
+    if (!st.total) return 1;
+    return Math.max(0, Math.min(1, st.done / st.total));
+  }
+
+  /* أيقونتين فوق بعض: الأسود والأبيض تحت، والملون فوقه بيتكشف بالتدريج.
+     Two copies of the icon: line art underneath, the coloured one on top,
+     revealed by a clip that grows with progress (right in Arabic, left in English). */
+  var SEC_ICONS = {
+    pages: {
+      mono: '<svg viewBox="0 0 48 48" fill="none" stroke="#3B2A1A" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="9" width="36" height="30" rx="6"/><circle cx="16.5" cy="19.5" r="3.2"/><path d="M8.5 33.5l8.5-8.5 6.5 6.5 5.5-5.5 9.5 9.5"/></svg>',
+      col: '<svg viewBox="0 0 48 48" fill="none" stroke="#3B2A1A" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="9" width="36" height="30" rx="6" fill="#CFE9F7"/><circle cx="16.5" cy="19.5" r="3.2" fill="#F9C74F" stroke="none"/><path d="M8.5 33.5l8.5-8.5 6.5 6.5 5.5-5.5 9.5 9.5" fill="#8CC152" stroke="none"/><rect x="6" y="9" width="36" height="30" rx="6"/></svg>'
+    },
+    watch: {
+      mono: '<svg viewBox="0 0 48 48" fill="none" stroke="#3B2A1A" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="9" width="36" height="30" rx="6"/><path d="M20 17.5l11 6.5-11 6.5z"/></svg>',
+      col: '<svg viewBox="0 0 48 48" fill="none" stroke="#3B2A1A" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="9" width="36" height="30" rx="6" fill="#FDE8B8"/><path d="M20 17.5l11 6.5-11 6.5z" fill="#EFA82C" stroke="none"/><rect x="6" y="9" width="36" height="30" rx="6"/></svg>'
+    },
+    games: {
+      mono: '<svg viewBox="0 0 48 48" fill="none" stroke="#3B2A1A" stroke-width="2.2" stroke-linejoin="round"><circle cx="14" cy="16" r="7"/><rect x="27" y="9" width="14" height="14" rx="3"/><path d="M24 28l9 14H15z"/></svg>',
+      col: '<svg viewBox="0 0 48 48" fill="none" stroke="#3B2A1A" stroke-width="2.2" stroke-linejoin="round"><circle cx="14" cy="16" r="7" fill="#F2A6BE"/><rect x="27" y="9" width="14" height="14" rx="3" fill="#8CC152"/><path d="M24 28l9 14H15z" fill="#F9C74F"/></svg>'
+    },
+    quiz: {
+      mono: '<svg viewBox="0 0 48 48" fill="none" stroke="#3B2A1A" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M41 22a15 15 0 0 1-15 15h-9l-8 6v-8.5A15 15 0 1 1 41 22z"/><path d="M19.5 18.5a4.6 4.6 0 1 1 6.8 4.1c-1.6 1-2.4 2-2.4 3.9"/><circle cx="24" cy="31" r="1.7" fill="#3B2A1A" stroke="none"/></svg>',
+      col: '<svg viewBox="0 0 48 48" fill="none" stroke="#3B2A1A" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M41 22a15 15 0 0 1-15 15h-9l-8 6v-8.5A15 15 0 1 1 41 22z" fill="#FFF3D6"/><path d="M19.5 18.5a4.6 4.6 0 1 1 6.8 4.1c-1.6 1-2.4 2-2.4 3.9" stroke="#EFA82C"/><circle cx="24" cy="31" r="1.7" fill="#EFA82C" stroke="none"/></svg>'
+    }
+  };
+
+  function clipFor(frac) {
+    var pct = Math.round(Math.max(0, Math.min(1, frac)) * 100);
+    return document.documentElement.dir === 'rtl'
+      ? 'inset(0 0 0 ' + (100 - pct) + '%)'
+      : 'inset(0 ' + (100 - pct) + '% 0 0)';
+  }
+
+  function sectionIcon(kind, frac) {
+    var pair = SEC_ICONS[kind];
+    if (!pair) return '';
+    return '<span class="fico"><span class="bw">' + pair.mono + '</span>' +
+      '<span class="col" style="clip-path:' + clipFor(frac) + '">' + pair.col + '</span></span>';
+  }
+
+  /* اللي فاضل في قسم واحد، بالكلام — بيختفي لما القسم يخلص
+     What is left in one section, in words. Empty when the section is done. */
+  function sectionLeftText(kind, st) {
+    var left = st.total - st.done;
+    if (st.total === 0 || left <= 0) return '';
+    if (kind === 'pages') return T(left === 1 ? 'leftPOne' : 'leftP', { p: wordsCount(left, 'pOne', 'pTwo', 'pMany') });
+    if (kind === 'watch') return T('leftWatch');
+    if (kind === 'games') return T(left === 1 ? 'leftGOne' : 'leftG', { g: wordsCount(left, 'gOne', 'gTwo', 'gMany') });
+    return T('leftQ', { q: wordsCount(left, 'qOne', 'qTwo', 'qMany') });
+  }
+
+  /* نسبة الحكاية نفسها: الأسئلة والألعاب — اللي بيفتح اللي بعدها
+     The story's own fill: questions and games, the things that unlock the next one. */
+  function storyFraction(book, story) {
+    var sec = sectionState(book, story);
+    var done = sec.quiz.done + sec.games.done;
+    var total = sec.quiz.total + sec.games.total;
+    return total ? done / total : 0;
   }
 
   /* اللي فاضل في الحكاية، بالكلام — عشان الكارت المقفول يقول الحقيقة
@@ -372,13 +459,19 @@
       var locked = storyLocked(book, story);
       var prog = storyProgress(book, story);
       var done = isStoryFinished(book, story);
-      var sub = locked ? remainingText(book, story) : L(story.subtitle);
-      var extra = (!locked && !done && prog.total > 0) ? '<div class="s">' + esc(remainingText(book, story)) + '</div>' : '';
+      var list0 = book.stories || [];
+      var prev = list0.indexOf(story) > 0 ? list0[list0.indexOf(story) - 1] : null;
+      /* المقفول بيقول اللي فاضل في الحكاية اللي قبله — ده سبب القفل
+         A locked story says what is left in the story before it, the reason it is locked. */
+      var sub = (locked && prev) ? remainingText(book, prev) : L(story.subtitle);
+      var extra = '';
       var chip = locked
         ? '<span class="chip lock">' + I.lock + esc(T('locked')) + '</span>'
         : (done ? '<span class="chip">' + esc(T('storyDoneChip')) + '</span>' : '<span class="chip">' + esc(T('open')) + '</span>');
+      var cov = story.cover || book.cover;
       var card = h('<button class="bookcard' + (locked ? ' locked' : '') + '">' +
-        '<img src="' + esc(story.cover || book.cover) + '" alt="">' +
+        '<span class="coverfill"><img class="bw" src="' + esc(cov) + '" alt="">' +
+        '<img class="col" src="' + esc(cov) + '" alt="" style="clip-path:' + clipFor(storyFraction(book, story)) + '"></span>' +
         '<div class="grow"><div class="t">' + esc(L(story.title)) + '</div>' +
         '<div class="s">' + esc(sub) + '</div>' + extra + chip + '</div></button>');
       card.addEventListener('click', function () { go('#/story/' + book.id + '/' + story.id); });
@@ -403,24 +496,23 @@
 
     var base = '#/story/' + book.id + '/' + story.id;
     var tiles = h('<div class="tiles"></div>');
+    var sec = sectionState(book, story);
     var defs = [
-      { cls: 'c1', icon: I.palette, label: T('tileColors'), hash: base + '/colors' },
-      { cls: 'c2', icon: I.play, label: T('tileWatch'), hash: base + '/watch' },
-      { cls: 'c3', icon: I.shapes, label: T('tileActivities'), hash: base + '/activities' },
-      { cls: 'c4', icon: I.quiz, label: T('tileQuiz'), hash: base + '/quiz' }
+      { cls: 'c1', kind: 'pages', label: T('tileColors'), hash: base + '/colors' },
+      { cls: 'c2', kind: 'watch', label: T('tileWatch'), hash: base + '/watch' },
+      { cls: 'c3', kind: 'games', label: T('tileActivities'), hash: base + '/activities' },
+      { cls: 'c4', kind: 'quiz', label: T('tileQuiz'), hash: base + '/quiz' }
     ];
     defs.forEach(function (d) {
-      var b = h('<button class="tile ' + d.cls + '"><span>' + d.icon + '</span><span class="lbl">' + esc(d.label) + '</span></button>');
+      var st = sec[d.kind];
+      var left = sectionLeftText(d.kind, st);
+      var b = h('<button class="tile ' + d.cls + '">' + sectionIcon(d.kind, fraction(st)) +
+        '<span class="lbl">' + esc(d.label) + '</span>' +
+        (left ? '<span class="left">' + esc(left) + '</span>' : '') + '</button>');
       b.addEventListener('click', function () { go(d.hash); });
       tiles.appendChild(b);
     });
     sc.appendChild(tiles);
-
-    var prog = storyProgress(book, story);
-    if (prog.total > 0) {
-      sc.appendChild(h('<p class="muted center" style="margin-top:18px">' +
-        esc(isStoryFinished(book, story) ? T('allDone') : remainingText(book, story)) + '</p>'));
-    }
     return sc;
   }
 
@@ -480,6 +572,7 @@
       i = Math.max(0, Math.min(pages.length - 1, i));
       counter.textContent = num(i + 1) + ' / ' + num(pages.length);
       Array.prototype.forEach.call(dots.children, function (d, k) { d.classList.toggle('on', k === i); });
+      markPage(book.id, story.id, i);
     }
     gal.addEventListener('scroll', function () { window.clearTimeout(gal._t); gal._t = window.setTimeout(sync, 60); }, { passive: true });
     setTimeout(sync, 30);
@@ -546,7 +639,11 @@
     media.addEventListener('loadedmetadata', paint);
     media.addEventListener('play', function () { playbtn.classList.add('playing'); playbtn.querySelector('.disc').innerHTML = I.pause; });
     media.addEventListener('pause', function () { playbtn.classList.remove('playing'); playbtn.querySelector('.disc').innerHTML = I.play; });
-    media.addEventListener('ended', function () { playbtn.classList.remove('playing'); playbtn.querySelector('.disc').innerHTML = I.play; });
+    media.addEventListener('ended', function () {
+      playbtn.classList.remove('playing');
+      playbtn.querySelector('.disc').innerHTML = I.play;
+      markHeard(book.id, story.id);
+    });
     playbtn.addEventListener('click', function () {
       if (media.paused) { media.play().catch(function () {}); } else { media.pause(); }
     });

@@ -239,3 +239,16 @@ p{font-size:19px}
 .codebox .feedback{margin-top:10px}
 .linkbtn{background:none;border:0;font:inherit;font-size:17px;color:var(--honey-deep);text-decoration:underline;padding:12px;cursor:pointer}
 .lockstate{text-align:center;padding:26px 8px;display:flex;flex-direction:column;gap:8px;align-items:center}
+
+/* ---------- sections that colour themselves in ---------- */
+.fico{position:relative;width:46px;height:46px;display:block;margin-bottom:10px}
+.fico .bw,.fico .col{position:absolute;top:0;left:0;width:46px;height:46px}
+.fico svg{width:46px;height:46px;display:block}
+.fico .col{transition:clip-path .7s cubic-bezier(.4,0,.2,1)}
+.tile .left{font-size:14px;color:var(--ink-soft);line-height:1.35;display:block}
+.tile{justify-content:flex-start}
+.coverfill{position:relative;width:96px;height:128px;border-radius:18px;overflow:hidden;flex:none;background:#F3E9D6}
+.coverfill img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.coverfill .bw{filter:grayscale(1) contrast(1.04) opacity(.5)}
+.coverfill .col{transition:clip-path .7s cubic-bezier(.4,0,.2,1)}
+@media (prefers-reduced-motion:reduce){.fico .col,.coverfill .col{transition:none}}
