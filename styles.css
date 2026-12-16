@@ -221,3 +221,21 @@ p{font-size:19px}
 .gallery{flex:1;min-height:0}
 .slide{height:100%}
 .hintline{color:rgba(255,255,255,.7);font-size:14px;text-align:center;padding-bottom:6px}
+
+/* ---------- unlock / locks ---------- */
+.bookcard.locked{opacity:.97}
+.coverph{width:96px;height:128px;border-radius:18px;flex:none;background:#F3E9D6;display:grid;place-items:center;color:#B39A6E}
+.coverph svg{width:40px;height:40px}
+.chip.lock{background:#FBEAD3;color:#8A5A18;display:inline-flex;align-items:center;gap:5px}
+.chip.lock svg{width:15px;height:15px}
+.chip.soon{background:#EFE7DA;color:#7A6A55}
+.unlockwrap{padding:6px 0 10px;display:flex;flex-direction:column;gap:12px}
+.lockbadge{width:88px;height:88px;border-radius:50%;background:#FFF3D6;display:grid;place-items:center;margin:4px auto;color:#8A5A18}
+.lockbadge svg{width:40px;height:40px}
+.codeinput{width:100%;min-height:66px;border-radius:20px;border:3px solid var(--line);background:#fff;font:inherit;font-size:23px;
+  letter-spacing:2px;text-align:center;padding:10px 14px;color:var(--ink);text-transform:uppercase}
+.codeinput::placeholder{letter-spacing:1px;text-transform:none;font-size:18px;color:#B8A78F}
+.codeinput:focus{outline:none;border-color:var(--honey-deep)}
+.codebox .feedback{margin-top:10px}
+.linkbtn{background:none;border:0;font:inherit;font-size:17px;color:var(--honey-deep);text-decoration:underline;padding:12px;cursor:pointer}
+.lockstate{text-align:center;padding:26px 8px;display:flex;flex-direction:column;gap:8px;align-items:center}

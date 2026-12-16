@@ -11,6 +11,63 @@
   function storedLang() { try { var v = localStorage.getItem(LS); return (v === 'ar' || v === 'en') ? v : null; } catch (e) { return null; } }
   function saveLang(v) { try { localStorage.setItem(LS, v); } catch (e) {} }
 
+  /* ---------- what this device remembers ---------- */
+  var LS_UNLOCKED = 'beebook.unlocked';
+  var LS_DONE = 'beebook.finished';
+
+  function readJSON(key, fallback) {
+    try { var v = JSON.parse(localStorage.getItem(key)); return v == null ? fallback : v; } catch (e) { return fallback; }
+  }
+  function writeJSON(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {} }
+
+  function unlockedBooks() { var a = readJSON(LS_UNLOCKED, []); return Array.isArray(a) ? a : []; }
+  function isBookUnlocked(id) { return unlockedBooks().indexOf(id) !== -1; }
+  function unlockBook(id) {
+    var a = unlockedBooks();
+    if (a.indexOf(id) < 0) { a.push(id); writeJSON(LS_UNLOCKED, a); }
+  }
+  function finishedStories(bookId) { var m = readJSON(LS_DONE, {}); return (m && m[bookId]) || []; }
+  function isStoryFinished(bookId, storyId) { return finishedStories(bookId).indexOf(storyId) !== -1; }
+  function markStoryFinished(bookId, storyId) {
+    var m = readJSON(LS_DONE, {});
+    if (!m || typeof m !== 'object') m = {};
+    var a = m[bookId] || [];
+    if (a.indexOf(storyId) < 0) a.push(storyId);
+    m[bookId] = a;
+    writeJSON(LS_DONE, m);
+  }
+
+  /* ------------------------------------------------------------------
+     المكان الوحيد اللي بيتأكد من كود الكتاب.
+     دلوقتي بيتأكد على الجهاز نفسه من ملف codes.js (من غير سيرفر).
+     لما يبقى فيه سيرفر: غيّر الدالة دي لوحدها وخليها تنده على السيرفر،
+     وترجّع نفس الشكل: bookId لو الكود صح، أو null لو الكود غلط.
+     The one place a book code is checked. Local for now: it compares
+     against codes.js on the device. Later this becomes the server call,
+     returning a bookId for a good code or null, and nothing else changes.
+     ------------------------------------------------------------------ */
+  function checkBookCode(input) {
+    var typed = String(input || '').toUpperCase().replace(/[\s\-_]/g, '');
+    if (!typed) return null;
+    var list = window.BOOK_CODES || [];
+    for (var i = 0; i < list.length; i++) {
+      var c = String(list[i].code || '').toUpperCase().replace(/[\s\-_]/g, '');
+      if (c && c === typed) return list[i].bookId;
+    }
+    return null;
+  }
+
+  /* ---------- the shelf ---------- */
+  function catalogue() { return window.BOOK_CODES || []; }
+  function codeEntry(bookId) { return catalogue().filter(function (e) { return e.bookId === bookId; })[0] || null; }
+  function contentBook(id) { return C.books.filter(function (b) { return b.id === id; })[0] || null; }
+  function storyLocked(book, story) {
+    var list = (book && book.stories) || [];
+    var i = list.indexOf(story);
+    if (i <= 0) return false;
+    return !isStoryFinished(book.id, list[i - 1].id);
+  }
+
   function applyLang(v) {
     lang = v;
     var h = document.documentElement;
@@ -62,6 +119,8 @@
     shapes: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><circle cx="7.5" cy="7.5" r="3.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><path d="M12 13.5l4 7H8z"/><circle cx="17.5" cy="17.5" r="3"/></svg>',
     quiz: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-8 8H8l-4 3v-4.5A8 8 0 1 1 21 12z"/><path d="M9.8 9.6a2.3 2.3 0 1 1 3.4 2.1c-.8.5-1.2 1-1.2 1.9"/><circle cx="12" cy="17" r=".9" fill="currentColor" stroke="none"/></svg>',
     check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4.5 4.5L19 7"/></svg>',
+    lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="10.5" width="15" height="10" rx="3"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg>',
+    book: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v14H6.5A2.5 2.5 0 0 0 4 19.5z"/><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20v4H6.5A2.5 2.5 0 0 1 4 19.5z"/></svg>',
     bee: '<svg viewBox="0 0 100 100" fill="none"><ellipse cx="34" cy="30" rx="15" ry="9" transform="rotate(-28 34 30)" fill="#fff" stroke="#3B2A1A" stroke-width="4"/><ellipse cx="66" cy="30" rx="15" ry="9" transform="rotate(28 66 30)" fill="#fff" stroke="#3B2A1A" stroke-width="4"/><ellipse cx="50" cy="60" rx="25" ry="28" fill="#FFC93C" stroke="#3B2A1A" stroke-width="4"/><path d="M28 53h44M26 68h48" stroke="#3B2A1A" stroke-width="9" stroke-linecap="round"/><circle cx="50" cy="28" r="14" fill="#4A3220"/><circle cx="44" cy="26" r="4" fill="#fff"/><circle cx="56" cy="26" r="4" fill="#fff"/><path d="M44 12l-5-7M56 12l5-7" stroke="#4A3220" stroke-width="3.4" stroke-linecap="round"/></svg>',
     flower: '<svg viewBox="0 0 100 100" fill="none"><g stroke="#3B2A1A" stroke-width="4"><ellipse cx="50" cy="22" rx="13" ry="18" fill="#F7A8C0"/><ellipse cx="50" cy="78" rx="13" ry="18" fill="#F7A8C0"/><ellipse cx="22" cy="50" rx="18" ry="13" fill="#F7A8C0"/><ellipse cx="78" cy="50" rx="18" ry="13" fill="#F7A8C0"/><ellipse cx="31" cy="31" rx="12" ry="15" transform="rotate(-45 31 31)" fill="#F7A8C0"/><ellipse cx="69" cy="69" rx="12" ry="15" transform="rotate(-45 69 69)" fill="#F7A8C0"/><ellipse cx="69" cy="31" rx="12" ry="15" transform="rotate(45 69 31)" fill="#F7A8C0"/><ellipse cx="31" cy="69" rx="12" ry="15" transform="rotate(45 31 69)" fill="#F7A8C0"/><circle cx="50" cy="50" r="13" fill="#FFC93C"/></g></svg>',
     hex: '<svg viewBox="0 0 100 100" fill="none"><polygon points="50,10 87,31 87,69 50,90 13,69 13,31" fill="#FFD98A" stroke="#3B2A1A" stroke-width="4" stroke-linejoin="round"/></svg>',
@@ -106,7 +165,11 @@
       var sub = l === 'ar' ? C.ui.ar.langArSub : C.ui.en.langEnSub;
       var card = h('<button class="langcard' + (lang === l ? ' on' : '') + '" data-lang="' + l + '" lang="' + l + '" dir="' + (l === 'ar' ? 'rtl' : 'ltr') + '">' +
         '<span class="nm">' + esc(name) + '</span><span class="sub">' + esc(sub) + '</span></button>');
-      card.addEventListener('click', function () { saveLang(l); applyLang(l); go('#/library'); });
+      card.addEventListener('click', function () {
+        saveLang(l);
+        applyLang(l);
+        go(unlockedBooks().length ? '#/library' : '#/unlock');
+      });
       wrap.appendChild(card);
     });
     sc.appendChild(wrap);
@@ -115,25 +178,94 @@
 
   function viewLibrary() {
     var sc = h('<div class="screen"></div>');
-    sc.appendChild(topbar(T('appName'), null));
-    var hero = h('<div class="hero"><p class="tag">' + esc(T('tagline')) + '</p>' +
-      '<h1 style="margin-top:2px">' + esc(T('libraryTitle')) + '</h1>' +
-      '<p class="muted">' + esc(T('librarySub')) + '</p></div>');
-    sc.appendChild(hero);
+    sc.appendChild(topbar(T('libraryTitle'), null));
+    sc.appendChild(h('<div class="hero"><p class="tag">' + esc(T('tagline')) + '</p>' +
+      '<p class="muted">' + esc(T('librarySub')) + '</p></div>'));
 
     var list = h('<div class="stack"></div>');
-    C.books.forEach(function (book) {
-      var n = (book.stories || []).length;
-      var card = h('<button class="bookcard">' +
-        '<img src="' + esc(book.cover) + '" alt="">' +
-        '<div class="grow"><div class="t">' + esc(L(book.title)) + '</div>' +
-        '<div class="s">' + esc(L(book.subtitle)) + '</div>' +
-        '<span class="chip">' + esc(storyCountLabel(n)) + '</span></div></button>');
-      card.addEventListener('click', function () { go('#/book/' + book.id); });
+    var entries = catalogue();
+    entries.forEach(function (entry) {
+      var book = contentBook(entry.bookId);
+      var open = isBookUnlocked(entry.bookId);
+      var soon = !!entry.soon;
+      var title = (entry.title && L(entry.title)) || (book && L(book.title)) || '';
+      var sub = book ? L(book.subtitle) : T('comingSoonLine');
+      var cover = book ? '<img src="' + esc(book.cover) + '" alt="">' : '<div class="coverph">' + I.book + '</div>';
+      var chip;
+      if (soon) chip = '<span class="chip soon">' + esc(T('soon')) + '</span>';
+      else if (open) chip = '<span class="chip">' + esc(T('open')) + '</span>';
+      else chip = '<span class="chip lock">' + I.lock + esc(T('locked')) + '</span>';
+      var line = (!open && !soon) ? '<div class="s">' + esc(T('lockedBookLine')) + '</div>' : '';
+      var card = h('<button class="bookcard' + (open ? '' : ' locked') + '">' + cover +
+        '<div class="grow"><div class="t">' + esc(title) + '</div>' +
+        '<div class="s">' + esc(sub) + '</div>' + line + chip + '</div></button>');
+      card.addEventListener('click', function () {
+        if (soon) return;
+        if (!open) { go('#/unlock/' + entry.bookId); return; }
+        go('#/book/' + entry.bookId);
+      });
       list.appendChild(card);
     });
+    if (!entries.length) list.appendChild(h('<div class="coming">' + esc(T('noteMissing')) + '</div>'));
     list.appendChild(h('<div class="coming">' + esc(T('moreBooks')) + '</div>'));
     sc.appendChild(list);
+    return sc;
+  }
+
+  /* ---------- asking for a book code ---------- */
+  function viewUnlock(bookId) {
+    var entry = bookId ? codeEntry(bookId) : null;
+    var book = entry ? contentBook(entry.bookId) : null;
+    var sc = h('<div class="screen"></div>');
+    sc.appendChild(topbar(T('unlockTitle'), bookId ? '#/library' : null, true));
+
+    var wrap = h('<div class="unlockwrap"></div>');
+    wrap.appendChild(h('<div class="lockbadge">' + I.lock + '</div>'));
+    var head = entry
+      ? T('unlockForBook', { book: (entry.title && L(entry.title)) || (book && L(book.title)) || '' })
+      : T('unlockHello');
+    wrap.appendChild(h('<h1 class="center">' + esc(head) + '</h1>'));
+    wrap.appendChild(h('<p class="muted center">' + esc(T('unlockHelloSub')) + '</p>'));
+
+    var form = h('<div class="codebox"><input id="codeinput" class="codeinput" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="' +
+      esc(T('codePlaceholder')) + '" aria-label="' + esc(T('unlockTitle')) + '"><div class="feedback hidden" id="codeerr"></div></div>');
+    wrap.appendChild(form);
+    var btn = h('<button class="bigbtn">' + esc(T('unlockBtn')) + '</button>');
+    wrap.appendChild(btn);
+    var linkRow = h('<div class="center" style="margin-top:6px"><button class="linkbtn">' + esc(T('seeLibrary')) + '</button></div>');
+    wrap.appendChild(linkRow);
+    sc.appendChild(wrap);
+
+    var input = form.querySelector('#codeinput');
+    var err = form.querySelector('#codeerr');
+    function submit() {
+      var id = checkBookCode(input.value);
+      if (!id) {
+        err.className = 'feedback oops';
+        err.textContent = T('unlockError');
+        input.focus();
+        input.select();
+        return;
+      }
+      unlockBook(id);
+      go(contentBook(id) ? '#/book/' + id : '#/library');
+    }
+    btn.addEventListener('click', submit);
+    input.addEventListener('keydown', function (e) { if (e.key === 'Enter') submit(); });
+    linkRow.querySelector('.linkbtn').addEventListener('click', function () { go('#/library'); });
+    setTimeout(function () { try { input.focus(); } catch (e) {} }, 200);
+    return sc;
+  }
+
+  function viewLockedStory(book, story) {
+    var sc = h('<div class="screen"></div>');
+    sc.appendChild(topbar(L(story.title), '#/book/' + book.id));
+    sc.appendChild(h('<div class="lockstate"><div class="lockbadge">' + I.lock + '</div>' +
+      '<h2>' + esc(T('storyLockedTitle')) + '</h2>' +
+      '<p class="muted">' + esc(T('storyLockedSub')) + '</p></div>'));
+    var b = h('<button class="bigbtn">' + esc(T('back')) + '</button>');
+    b.addEventListener('click', function () { go('#/book/' + book.id); });
+    sc.appendChild(b);
     return sc;
   }
 
@@ -141,8 +273,14 @@
   function findStory(book, id) { return ((book && book.stories) || []).filter(function (s) { return s.id === id; })[0] || null; }
 
   function viewBook(bookId) {
+    if (!isBookUnlocked(bookId)) return viewUnlock(bookId);
     var book = findBook(bookId);
-    if (!book) { go('#/library'); return h('<div></div>'); }
+    if (!book) {
+      var sc0 = h('<div class="screen"></div>');
+      sc0.appendChild(topbar(T('libraryTitle'), '#/library'));
+      sc0.appendChild(h('<div class="coming">' + esc(T('comingSoonLine')) + '</div>'));
+      return sc0;
+    }
     var sc = h('<div class="screen"></div>');
     sc.appendChild(topbar(L(book.title), '#/library'));
 
@@ -153,11 +291,16 @@
 
     var list = h('<div class="stack"></div>');
     (book.stories || []).forEach(function (story) {
-      var card = h('<button class="bookcard">' +
+      var locked = storyLocked(book, story);
+      var done = isStoryFinished(book.id, story.id);
+      var chip = locked
+        ? '<span class="chip lock">' + I.lock + esc(T('locked')) + '</span>'
+        : '<span class="chip">' + esc(done ? T('storyFinished') : T('open')) + '</span>';
+      var card = h('<button class="bookcard' + (locked ? ' locked' : '') + '">' +
         '<img src="' + esc(story.cover || book.cover) + '" alt="">' +
         '<div class="grow"><div class="t">' + esc(L(story.title)) + '</div>' +
-        '<div class="s">' + esc(L(story.subtitle)) + '</div>' +
-        '<span class="chip">' + esc(T('open')) + '</span></div></button>');
+        '<div class="s">' + esc(locked ? T('storyLockedSub') : L(story.subtitle)) + '</div>' +
+        chip + '</div></button>');
       card.addEventListener('click', function () { go('#/story/' + book.id + '/' + story.id); });
       list.appendChild(card);
     });
@@ -167,8 +310,10 @@
   }
 
   function viewStory(bookId, storyId) {
+    if (!isBookUnlocked(bookId)) return viewUnlock(bookId);
     var book = findBook(bookId), story = findStory(book, storyId);
     if (!story) { go('#/library'); return h('<div></div>'); }
+    if (storyLocked(book, story)) return viewLockedStory(book, story);
     var sc = h('<div class="screen"></div>');
     sc.appendChild(topbar(L(story.title), '#/book/' + book.id));
 
@@ -190,6 +335,12 @@
       tiles.appendChild(b);
     });
     sc.appendChild(tiles);
+
+    var done = isStoryFinished(book.id, story.id);
+    var fbtn = h('<button class="bigbtn' + (done ? ' quiet' : '') + '" style="margin-top:20px">' +
+      esc(done ? T('storyFinished') : T('finishStory')) + '</button>');
+    fbtn.addEventListener('click', function () { markStoryFinished(book.id, story.id); render(); });
+    sc.appendChild(fbtn);
     return sc;
   }
 
@@ -264,6 +415,11 @@
     sc.appendChild(topbar(L(story.title), base));
 
     var hasVideo = !!(window.VIDEO && window.VIDEO.available);
+    if (!hasVideo && !story.audio) {
+      sc.appendChild(h('<div class="lockstate"><div class="lockbadge">' + I.book + '</div>' +
+        '<h2>' + esc(T('noteMissing')) + '</h2></div>'));
+      return sc;
+    }
     var player = h('<div class="player"></div>');
     var media;
     if (hasVideo) {
@@ -580,6 +736,7 @@
     sc.appendChild(body);
 
     function done() {
+      markStoryFinished(book.id, story.id);
       body.innerHTML = '';
       var box = h('<div class="qcard center" style="margin-top:20px">' +
         '<div style="width:76px;height:76px;margin:0 auto">' + I.bee + '</div>' +
@@ -667,6 +824,8 @@
       view = viewLanguage();
     } else if (s[0] === 'language') {
       view = viewLanguage();
+    } else if (s[0] === 'unlock') {
+      view = viewUnlock(s[1]);
     } else if (s[0] === 'settings') {
       view = viewSettings();
     } else if (s[0] === 'book' && s[1]) {
@@ -692,6 +851,8 @@
   applyLang(storedLang() || 'ar');
   if (!storedLang()) {
     try { history.replaceState(null, '', '#/language'); } catch (e) { location.hash = '#/language'; }
+  } else if (!unlockedBooks().length && !/^#\/(unlock|settings|language)/.test(location.hash)) {
+    try { history.replaceState(null, '', '#/unlock'); } catch (e) { location.hash = '#/unlock'; }
   }
 
   var booted = false;

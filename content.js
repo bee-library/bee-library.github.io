@@ -79,6 +79,24 @@ window.CONTENT = {
       about2: 'شغال من غير نت بعد أول مرة تفتحه.',
       about3: 'زوّده على الشاشة الرئيسية عشان يفتح زي التطبيق.',
       chooseFrom: 'من هنا',
+      unlockTitle: 'كود الكتاب',
+      unlockHello: 'أهلاً! اكتب كود الكتاب اللي معاك',
+      unlockHelloSub: 'الكود مكتوب جوه الكتاب أو على الكارت اللي جواه.',
+      unlockForBook: 'اكتب كود {book}',
+      codePlaceholder: 'مثال: BEE-2026',
+      unlockBtn: 'افتح الكتاب',
+      unlockError: 'الكود مش مظبوط. راجع الحروف والأرقام وجرّب تاني.',
+      unlockOk: 'تمام! الكتاب اتفك',
+      seeLibrary: 'شوف المكتبة الأول',
+      locked: 'مقفول',
+      lockedBookLine: 'اشتري الكتاب عشان يفتح',
+      soon: 'قريب',
+      comingSoonLine: 'الكتاب ده لسه بيتعمل',
+      storyLockedTitle: 'الحكاية دي مقفولة',
+      storyLockedSub: 'خلّص الحكاية اللي قبلها الأول عشان تفتح.',
+      finishStory: 'خلصنا الحكاية',
+      storyFinished: 'الحكاية دي خلصت',
+      openBookLocked: 'افتح بالكود',
     },
     en: {
       appName: "Bee's Library",
@@ -143,6 +161,24 @@ window.CONTENT = {
       about2: 'Works without a network after the first time it opens.',
       about3: 'Add it to the home screen so it opens like an app.',
       chooseFrom: 'Start here',
+      unlockTitle: 'Book code',
+      unlockHello: 'Hello! Type the code that came with your book',
+      unlockHelloSub: 'The code is printed inside the book or on the card in it.',
+      unlockForBook: 'Type the code for {book}',
+      codePlaceholder: 'e.g. BEE-2026',
+      unlockBtn: 'Unlock the book',
+      unlockError: 'That code does not match. Check the letters and numbers and try again.',
+      unlockOk: 'That is it! The book is open',
+      seeLibrary: 'See the library first',
+      locked: 'Locked',
+      lockedBookLine: 'Buy the book to open it',
+      soon: 'Soon',
+      comingSoonLine: 'This book is still being made',
+      storyLockedTitle: 'This story is locked',
+      storyLockedSub: 'Finish the story before it first, and this one opens.',
+      finishStory: 'We finished this story',
+      storyFinished: 'Finished',
+      openBookLocked: 'Unlock with a code',
     }
   },
 
@@ -337,6 +373,20 @@ window.CONTENT = {
               explain: { ar: 'بياخد جزء ويسيب جزء للنحل ياكل منه في الشتاء.', en: 'He takes some and leaves some for the bees to eat in winter.' }
             }
           ]
+        },
+
+        /* حكاية تانية (فاضية دلوقتي) — عشان تشوف إن الحكاية اللي بعدها مقفولة
+           لحد ما اللي قبلها تخلص. املاها بالصور والكلام لما تجهز.
+           A second, empty story: it stays locked until the first one is finished.
+           Fill in pages, chapters and quiz when it is ready. */
+        {
+          id: 'next',
+          title: { ar: 'الحكاية الجاية', en: 'The next story' },
+          subtitle: { ar: 'لسه بتتحضّر', en: 'Still being made' },
+          cover: 'assets/bee-scene-4-color-1080x1920-5f5b8494-sm.webp',
+          pages: [],
+          chapters: [],
+          quiz: []
         }
       ]
     }
