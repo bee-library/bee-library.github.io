@@ -180,6 +180,16 @@
     return T('leftQ', { q: wordsCount(left, 'qOne', 'qTwo', 'qMany') });
   }
 
+  /* الغلاف بيلوّن ربع ربع: كل قسم يخلص = ربع الغلاف
+     The cover colours in a quarter at a time: one finished section, one quarter. */
+  function coverFraction(book, story) {
+    var sec = sectionState(book, story);
+    var kinds = ['pages', 'watch', 'games', 'quiz'];
+    var done = 0;
+    kinds.forEach(function (k) { if (fraction(sec[k]) >= 1) done++; });
+    return done / kinds.length;
+  }
+
   /* نسبة الحكاية نفسها: الأسئلة والألعاب — اللي بيفتح اللي بعدها
      The story's own fill: questions and games, the things that unlock the next one. */
   function storyFraction(book, story) {
@@ -490,7 +500,10 @@
     var sc = h('<div class="screen"></div>');
     sc.appendChild(topbar(L(story.title), '#/book/' + book.id));
 
-    sc.appendChild(h('<div class="storyhero"><img src="' + esc(story.cover || book.cover) + '" alt="">' +
+    var heroSrc = story.cover || book.cover;
+    sc.appendChild(h('<div class="storyhero"><span class="herofill">' +
+      '<img class="bw" src="' + esc(heroSrc) + '" alt="">' +
+      '<img class="col" src="' + esc(heroSrc) + '" alt="" style="clip-path:' + clipFor(coverFraction(book, story)) + '"></span>' +
       '<div class="cap"><div class="t">' + esc(L(story.title)) + '</div>' +
       '<div class="s">' + esc(L(story.subtitle)) + '</div></div></div>'));
 
@@ -506,7 +519,10 @@
     defs.forEach(function (d) {
       var st = sec[d.kind];
       var left = sectionLeftText(d.kind, st);
-      var b = h('<button class="tile ' + d.cls + '">' + sectionIcon(d.kind, fraction(st)) +
+      var fr = fraction(st);
+      var b = h('<button class="tile ' + d.cls + '">' +
+        '<span class="tintfill" style="clip-path:' + clipFor(fr) + '"></span>' +
+        sectionIcon(d.kind, fr) +
         '<span class="lbl">' + esc(d.label) + '</span>' +
         (left ? '<span class="left">' + esc(left) + '</span>' : '') + '</button>');
       b.addEventListener('click', function () { go(d.hash); });
