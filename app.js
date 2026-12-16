@@ -13,7 +13,6 @@
 
   /* ---------- what this device remembers ---------- */
   var LS_UNLOCKED = 'beebook.unlocked';
-  var LS_DONE = 'beebook.finished';
 
   function readJSON(key, fallback) {
     try { var v = JSON.parse(localStorage.getItem(key)); return v == null ? fallback : v; } catch (e) { return fallback; }
@@ -26,15 +25,94 @@
     var a = unlockedBooks();
     if (a.indexOf(id) < 0) { a.push(id); writeJSON(LS_UNLOCKED, a); }
   }
-  function finishedStories(bookId) { var m = readJSON(LS_DONE, {}); return (m && m[bookId]) || []; }
-  function isStoryFinished(bookId, storyId) { return finishedStories(bookId).indexOf(storyId) !== -1; }
-  function markStoryFinished(bookId, storyId) {
-    var m = readJSON(LS_DONE, {});
-    if (!m || typeof m !== 'object') m = {};
-    var a = m[bookId] || [];
-    if (a.indexOf(storyId) < 0) a.push(storyId);
-    m[bookId] = a;
-    writeJSON(LS_DONE, m);
+  var LS_PROGRESS = 'beebook.progress';
+
+  /* كل حكاية بتحفظ اللي خلص جواها: الأسئلة اللي اتجاوبت صح، والألعاب اللي خلصت.
+     Each story keeps what is really done inside it: the questions answered
+     correctly, and the games that were finished. */
+  function progressOf(bookId, storyId) {
+    var all = readJSON(LS_PROGRESS, {});
+    var b = (all && all[bookId]) || {};
+    var p = b[storyId] || {};
+    return {
+      correct: Array.isArray(p.correct) ? p.correct : [],
+      tried: Array.isArray(p.tried) ? p.tried : [],
+      acts: Array.isArray(p.acts) ? p.acts : []
+    };
+  }
+  function saveProgress(bookId, storyId, p) {
+    var all = readJSON(LS_PROGRESS, {});
+    if (!all || typeof all !== 'object') all = {};
+    if (!all[bookId]) all[bookId] = {};
+    all[bookId][storyId] = p;
+    writeJSON(LS_PROGRESS, all);
+  }
+  function markQuestion(bookId, storyId, index, wasCorrect) {
+    var p = progressOf(bookId, storyId);
+    if (p.tried.indexOf(index) < 0) p.tried.push(index);
+    if (wasCorrect && p.correct.indexOf(index) < 0) p.correct.push(index);
+    saveProgress(bookId, storyId, p);
+  }
+  function markActivity(bookId, storyId, key) {
+    var p = progressOf(bookId, storyId);
+    if (p.acts.indexOf(key) < 0) p.acts.push(key);
+    saveProgress(bookId, storyId, p);
+  }
+
+  /* ------------------------------------------------------------------
+     مفتاح واحد بس: هل لازم كل الأسئلة تكون صح، ولا يكفي إنه جرّبها؟
+     غيّر السطر ده لـ false لو عايز الأسئلة تتعدّى بمجرد المحاولة.
+     One switch: must every quiz question be right, or is trying enough?
+     Set it to false to count a question as done once it has been tried.
+     ------------------------------------------------------------------ */
+  var QUIZ_MUST_BE_CORRECT = true;
+
+  function activityKeys(story) {
+    var out = [];
+    if (story.parts) out.push('parts');
+    if (story.order) out.push('order');
+    if (story.odd) out.push('odd');
+    return out;
+  }
+
+  function storyProgress(book, story) {
+    var p = progressOf(book.id, story.id);
+    var qCount = (story.quiz || []).length;
+    var games = activityKeys(story);
+    var qDone = QUIZ_MUST_BE_CORRECT ? p.correct.length : p.tried.length;
+    var gDone = games.filter(function (k) { return p.acts.indexOf(k) !== -1; }).length;
+    return {
+      questionsLeft: Math.max(0, qCount - qDone),
+      gamesLeft: Math.max(0, games.length - gDone),
+      done: qDone + gDone,
+      total: qCount + games.length
+    };
+  }
+
+  /* الحكاية تخلص لما كل حاجة جواها تخلص — مش بزرار.
+     A story is finished only when everything inside it is finished. */
+  function isStoryFinished(book, story) {
+    var r = storyProgress(book, story);
+    return r.total > 0 && r.questionsLeft === 0 && r.gamesLeft === 0;
+  }
+
+  function wordsCount(n, one, two, many) {
+    if (n === 1) return T(one);
+    if (n === 2) return T(two);
+    return T(many, { n: num(n) });
+  }
+
+  /* اللي فاضل في الحكاية، بالكلام — عشان الكارت المقفول يقول الحقيقة
+     What is actually left, in words, for the locked card. */
+  function remainingText(book, story) {
+    var r = storyProgress(book, story);
+    if (r.total === 0) return L(story.subtitle) || T('comingSoonLine');
+    if (r.questionsLeft === 0 && r.gamesLeft === 0) return T('allDone');
+    var q = wordsCount(r.questionsLeft, 'qOne', 'qTwo', 'qMany');
+    var g = wordsCount(r.gamesLeft, 'gOne', 'gTwo', 'gMany');
+    if (r.questionsLeft > 0 && r.gamesLeft > 0) return T('leftAll', { q: q, g: g });
+    if (r.questionsLeft > 0) return T('leftQ', { q: q });
+    return T('leftG', { g: g });
   }
 
   /* ------------------------------------------------------------------
@@ -65,7 +143,7 @@
     var list = (book && book.stories) || [];
     var i = list.indexOf(story);
     if (i <= 0) return false;
-    return !isStoryFinished(book.id, list[i - 1].id);
+    return !isStoryFinished(book, list[i - 1]);
   }
 
   function applyLang(v) {
@@ -262,7 +340,7 @@
     sc.appendChild(topbar(L(story.title), '#/book/' + book.id));
     sc.appendChild(h('<div class="lockstate"><div class="lockbadge">' + I.lock + '</div>' +
       '<h2>' + esc(T('storyLockedTitle')) + '</h2>' +
-      '<p class="muted">' + esc(T('storyLockedSub')) + '</p></div>'));
+      '<p class="muted">' + esc(remainingText(book, story)) + '</p></div>'));
     var b = h('<button class="bigbtn">' + esc(T('back')) + '</button>');
     b.addEventListener('click', function () { go('#/book/' + book.id); });
     sc.appendChild(b);
@@ -292,15 +370,17 @@
     var list = h('<div class="stack"></div>');
     (book.stories || []).forEach(function (story) {
       var locked = storyLocked(book, story);
-      var done = isStoryFinished(book.id, story.id);
+      var prog = storyProgress(book, story);
+      var done = isStoryFinished(book, story);
+      var sub = locked ? remainingText(book, story) : L(story.subtitle);
+      var extra = (!locked && !done && prog.total > 0) ? '<div class="s">' + esc(remainingText(book, story)) + '</div>' : '';
       var chip = locked
         ? '<span class="chip lock">' + I.lock + esc(T('locked')) + '</span>'
-        : '<span class="chip">' + esc(done ? T('storyFinished') : T('open')) + '</span>';
+        : (done ? '<span class="chip">' + esc(T('storyDoneChip')) + '</span>' : '<span class="chip">' + esc(T('open')) + '</span>');
       var card = h('<button class="bookcard' + (locked ? ' locked' : '') + '">' +
         '<img src="' + esc(story.cover || book.cover) + '" alt="">' +
         '<div class="grow"><div class="t">' + esc(L(story.title)) + '</div>' +
-        '<div class="s">' + esc(locked ? T('storyLockedSub') : L(story.subtitle)) + '</div>' +
-        chip + '</div></button>');
+        '<div class="s">' + esc(sub) + '</div>' + extra + chip + '</div></button>');
       card.addEventListener('click', function () { go('#/story/' + book.id + '/' + story.id); });
       list.appendChild(card);
     });
@@ -336,11 +416,11 @@
     });
     sc.appendChild(tiles);
 
-    var done = isStoryFinished(book.id, story.id);
-    var fbtn = h('<button class="bigbtn' + (done ? ' quiet' : '') + '" style="margin-top:20px">' +
-      esc(done ? T('storyFinished') : T('finishStory')) + '</button>');
-    fbtn.addEventListener('click', function () { markStoryFinished(book.id, story.id); render(); });
-    sc.appendChild(fbtn);
+    var prog = storyProgress(book, story);
+    if (prog.total > 0) {
+      sc.appendChild(h('<p class="muted center" style="margin-top:18px">' +
+        esc(isStoryFinished(book, story) ? T('allDone') : remainingText(book, story)) + '</p>'));
+    }
     return sc;
   }
 
@@ -590,6 +670,7 @@
           step++;
           paintPrompt();
           if (step >= order.length) {
+            markActivity(book.id, story.id, 'parts');
             var next = h('<button class="bigbtn" style="margin-top:12px">' + esc(T('next')) + '</button>');
             next.addEventListener('click', function () { go(base + '/activities'); });
             sc.appendChild(next);
@@ -643,6 +724,7 @@
             fb.say('good', T('correct'));
             paint();
             if (placed.length === steps.length) {
+              markActivity(book.id, story.id, 'order');
               prompt.textContent = T('orderDone');
               var next = h('<button class="bigbtn" style="margin-top:6px">' + esc(T('next')) + '</button>');
               next.addEventListener('click', function () { go(base + '/activities'); });
@@ -699,6 +781,7 @@
               next.addEventListener('click', function () { r++; paint(); });
               sc.appendChild(next);
             } else {
+              markActivity(book.id, story.id, 'odd');
               prompt.textContent = T('oddDone');
               var back = h('<button class="bigbtn" style="margin-top:6px">' + esc(T('next')) + '</button>');
               back.addEventListener('click', function () { go(base + '/activities'); });
@@ -731,80 +814,83 @@
       return sc;
     }
 
-    var idx = 0, wrong = 0, locked = false;
     var body = h('<div></div>');
     sc.appendChild(body);
+    var idx = 0;
+    var tries = 0;
+
+    /* أول سؤال لسه مش صح / the first question not answered correctly yet */
+    function nextUnanswered() {
+      var p = progressOf(book.id, story.id);
+      for (var i = 0; i < qs.length; i++) {
+        if (p.correct.indexOf(i) === -1) return i;
+      }
+      return -1;
+    }
 
     function done() {
-      markStoryFinished(book.id, story.id);
       body.innerHTML = '';
+      var left = remainingText(book, story);
       var box = h('<div class="qcard center" style="margin-top:20px">' +
         '<div style="width:76px;height:76px;margin:0 auto">' + I.bee + '</div>' +
-        '<h2 style="margin-top:8px">' + esc(T('quizDone')) + '</h2></div>');
-      var again = h('<button class="bigbtn" style="margin-top:16px">' + esc(T('quizAgain')) + '</button>');
-      again.addEventListener('click', function () { idx = 0; paint(); });
-      var back = h('<button class="bigbtn quiet" style="margin-top:10px">' + esc(T('back')) + '</button>');
+        '<h2 style="margin-top:8px">' + esc(T('quizDone')) + '</h2>' +
+        '<p class="muted" style="margin-top:6px">' + esc(left) + '</p></div>');
+      var back = h('<button class="bigbtn quiet" style="margin-top:16px">' + esc(T('back')) + '</button>');
       back.addEventListener('click', function () { go(base); });
-      body.appendChild(box); body.appendChild(again); body.appendChild(back);
+      body.appendChild(box);
+      body.appendChild(back);
     }
 
     function paint() {
-      if (idx >= qs.length) { done(); return; }
-      wrong = 0; locked = false;
+      idx = nextUnanswered();
+      if (idx === -1) { done(); return; }
+      tries = 0;
       var q = qs[idx];
+      var p = progressOf(book.id, story.id);
       body.innerHTML = '';
 
       var dots = h('<div class="qdots"></div>');
-      qs.forEach(function (_, i) {
-        dots.appendChild(h('<span class="qdot' + (i === idx ? ' on' : (i < idx ? ' done' : '')) + '"></span>'));
+      qs.forEach(function (_, k) {
+        var cls = p.correct.indexOf(k) !== -1 ? ' done' : (k === idx ? ' on' : '');
+        dots.appendChild(h('<span class="qdot' + cls + '"></span>'));
       });
       body.appendChild(dots);
 
       var card = h('<div class="qcard"><div class="q">' + esc(L(q.q)) + '</div><div class="opts"></div></div>');
       var opts = card.querySelector('.opts');
       var letters = ['١', '٢', '٣', '٤'];
-      q.options.forEach(function (o, i) {
-        var b = h('<button class="opt"><span class="mark">' + (lang === 'ar' ? letters[i] : String.fromCharCode(65 + i)) + '</span>' +
+      q.options.forEach(function (o, k) {
+        var b = h('<button class="opt"><span class="mark">' + (lang === 'ar' ? letters[k] : String.fromCharCode(65 + k)) + '</span>' +
           '<span>' + esc(L(o)) + '</span></button>');
-        b.addEventListener('click', function () { choose(i, b, opts, q); });
+        b.addEventListener('click', function () { choose(k, b, opts, q); });
         opts.appendChild(b);
       });
       body.appendChild(card);
       var fb = feedbackBar();
       body.appendChild(h('<div style="height:12px"></div>'));
       body.appendChild(fb);
-      card._fb = fb;
-      card._q = q;
     }
 
-    function choose(i, btn, opts, q) {
-      if (locked) return;
+    /* غلط؟ جرّب تاني على طول. صح؟ بنكمّل.
+       Wrong? try again right here. Right? move on. */
+    function choose(k, btn, opts, q) {
       var fb = body.querySelector('.feedback');
-      if (i === q.answer) {
-        locked = true;
+      if (!fb) return;
+      if (k === q.answer) {
+        markQuestion(book.id, story.id, idx, true);
         btn.classList.add('right');
         fb.say('good', T('correct') + '\n' + L(q.explain));
-        nextBtn();
+        Array.prototype.forEach.call(opts.children, function (c) { c.disabled = true; });
+        var b = h('<button class="bigbtn" style="margin-top:14px">' + esc(T('next')) + '</button>');
+        b.addEventListener('click', paint);
+        body.appendChild(b);
       } else {
-        wrong++;
+        tries++;
+        markQuestion(book.id, story.id, idx, false);
         btn.classList.add('wrong');
         btn.disabled = true;
-        if (wrong >= 2) {
-          locked = true;
-          Array.prototype.forEach.call(opts.children, function (c, k) { if (k === q.answer) c.classList.add('right'); });
-          fb.say('oops', T('answerWas', { a: L(q.options[q.answer]) }) + '\n' + L(q.explain));
-          nextBtn();
-        } else {
-          fb.say('oops', T('tryAgain'));
-        }
+        fb.say('oops', tries >= 2 ? T('tryAgain') + '\n' + T('quizHintMore') : T('tryAgain'));
       }
-    }
-
-    function nextBtn() {
-      if (body.querySelector('.bigbtn')) return;
-      var b = h('<button class="bigbtn" style="margin-top:14px">' + esc(T('next')) + '</button>');
-      b.addEventListener('click', function () { idx++; paint(); });
-      body.appendChild(b);
     }
 
     paint();
